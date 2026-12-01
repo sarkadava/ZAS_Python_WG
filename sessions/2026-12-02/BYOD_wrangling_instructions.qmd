@@ -1,0 +1,200 @@
+---
+title: "BYOD session: data wrangling with pandas"
+subtitle: "ZAS Python Working Group"
+date: 2026-12-02
+format:
+  html:
+    toc: true
+  pdf:
+    toc: true
+editor: source
+editor_options:
+  chunk_output_type: console
+execute:
+  eval: false
+jupyter: python3
+---
+
+## Purpose
+
+In this 1-hour session, everyone brings their own dataset (BYOD: bring your own data)
+and works through some core data wrangling steps in Python with `pandas`:
+
+1. Loading data
+2. Renaming columns
+3. Removing columns
+4. Saving a new data frame with selected columns and filtered rows
+5. A quick intro to method chaining
+
+`pandas` is Python's equivalent of the Tidyverse's `dplyr` in R (plus `tidyr` and `readr`), but it uses methods and chaining instead of functions and pipes, and it has a row index that dplyr doesn't (i.e., a column that lists row numbers). If you want something that feels closer to dplyr, `polars` is a newer alternative.
+
+Using a dataset you already know well means you can focus on the code, not on
+figuring out the data. The idea is to find soltions and write the code yourself.
+
+**Rough timing**
+
+| Time      | Section                                    |
+|-----------|--------------------------------------------|
+| 0–10 min  | Set-up and loading data                    |
+| 10–20 min | Inspecting and renaming columns            |
+| 20–30 min | Removing columns                           |
+| 30–40 min | Filtering and saving a new data frame      |
+| 40–55 min | Method chaining                            |
+| 55–60 min | Wrap-up and questions                      |
+
+## Set-up
+
+### Before the session
+
+- Have a dataset ready in `.csv`, `.tsv` or `.xlsx` format.
+  Ideally something with a few columns you'd like to rename or drop.
+- Put it in a `data/` folder inside the project.
+- Activate the virtual environment you usually work in (I'm assuming conda) and check
+  that `pandas` is installed. In the Terminal:
+
+```bash
+conda activate my_env
+conda list pandas
+```
+
+If nothing is listed, install it (`openpyxl` is only needed for Excel files):
+
+```bash
+conda install pandas openpyxl
+```
+
+- Make sure your editor uses that same conda environment:
+  - **VS Code:** Ctrl/Cmd+Shift+P → **Python: Select Interpreter**, or click the Python
+    version in the bottom-right status bar. To run code chunks in a `.qmd`, you'll need the
+    Python and Quarto extensions installed.
+  - **Positron:** click the interpreter picker (top right) and choose the environment.
+- If the environment doesn't show up or won't start, install `ipykernel` in it:
+  `conda install ipykernel`
+
+### Load packages
+
+Load `pandas`, and any other packages that you use in your workflow. To load data with
+file paths relative to the project root, I like to use `here` from `pyprojroot`
+(you might need to install it first). `openpyxl` doesn't need to be loaded: pandas
+uses it behind the scenes when reading Excel files.
+
+```{python}
+#| label: packages
+import pandas as pd
+from pyprojroot.here import here  # optional
+```
+
+> **R comparison:** 
+>
+> ```r
+> library(dplyr)
+> library(here)
+> ```
+
+## 1. Loading data + first look
+
+Load your dataset into a data frame.
+
+::: {.callout-tip collapse="true"}
+## Hint
+Use `pd.read_csv()` for `.csv` files (add `sep="\t"` for `.tsv`), or `pd.read_excel()`
+for `.xlsx` files.
+
+```{python}
+#| label: load-data
+# with a relative path
+df = pd.read_csv("data/my_data.csv")
+
+# with here()
+df = pd.read_csv(here("data") / "my_data.csv")
+```
+
+A relative path like `"data/my_data.csv"` is relative to wherever the code runs from:
+in a `.qmd` that's the file's own folder, in the console it's the working directory.
+`here()` always starts from the project root, so the same code works in both.
+:::
+
+> **R comparison:** `read_csv(here("data", "my_data.csv"))` or `readxl::read_excel()`
+
+Then take a first look at your data using any of the following. Put the name of your
+data frame in front of each one (e.g., `df.head()`):
+
+- `head()`: print the first 5 rows
+- `shape`: print the number of rows and columns
+- `columns`: print the column names
+- `info()`: print the column types and missing values
+
+`shape` and `columns` have no brackets because they're *attributes* (stored
+information about the data frame), not *methods* (functions that do something).
+
+> **R comparison:** `head(df)`, `dim(df)`, `names(df)`, `glimpse(df)`
+
+## 2. Renaming columns
+
+Rename specific columns. You can decide which and how many. Check by printing your
+data frame's column names again.
+
+> **R comparison:** `rename(df, new_name = old_name)`
+
+## 3. Removing columns
+
+Drop columns you don't need (i.e., name the columns to be removed).
+
+Or do the opposite and *keep* only the columns you want (i.e., name the columns to
+be kept).
+
+> **R comparison:** `select(df, -column_to_remove)` and `select(df, id, condition, response)`
+
+## 4. Filtering and saving a new data frame
+
+Create a *new* data frame from the existing one, keeping only some rows (e.g., one
+condition or group) and some columns. Then save it to a new file.
+
+> **R comparison:** `filter()` + `select()`, then `write_csv()`
+
+## 5. Method chaining
+
+So far you've done each step separately. **Method chaining** does several steps in
+one go, each method working on the result of the previous one. Wrapping the chain in
+brackets lets you put each step on its own line. For example:
+
+```{python}
+#| label: chaining
+df_clean = (
+    pd.read_csv(here("data") / "my_data.csv")  # load in CSV
+    .rename(columns={"OldName": "new_name"})    # rename a variable
+    .drop(columns=["column_to_remove"])         # drop a variable
+    .query("condition == 'A'")                  # filter for condition A
+    [["id", "condition", "new_name"]]           # keep only three columns
+)
+```
+
+Read it top to bottom as "load, *then* rename, *then* drop, *then* filter, *then* select".
+
+> **R comparison:** this is the same idea as the pipe:
+>
+> ```r
+> df_clean <- read_csv(here("data", "my_data.csv")) |>
+>   rename(new_name = OldName) |>
+>   select(-column_to_remove) |>
+>   filter(condition == "A") |>
+>   select(id, condition, new_name)
+> ```
+
+**Why chain?**
+
+- No intermediate objects cluttering your environment
+- The whole workflow is readable in one block
+- Easy to comment out a single step (`# .drop(...)`) to see what it does
+
+**Tip:** if a chain breaks, comment out steps from the bottom up until it works again.
+The last step you uncommented is the problem.
+
+**Your turn:** Rewrite your steps from sections 1–4 as a single chain, ending with
+`.to_csv()` to save the result.
+
+## Wrap-up
+
+- What worked well with your data? What was tricky?
+- Anything you'd like to cover in a future session (e.g., grouping and summarising,
+  reshaping, merging datasets, plotting)?

@@ -1,0 +1,11 @@
+# Python virtual environments (uv / venv, which Daniela uses)
+.venv/
+
+# Python cache files
+__pycache__/
+
+# Jupyter / Quarto by-products
+.ipynb_checkpoints/
+.quarto/
+*_files/
+*.quarto_ipynb
